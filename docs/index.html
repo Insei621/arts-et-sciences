@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hanzi</title>
+<style>
+  :root {
+    --fond: #f6f5f2; --carte: #ffffff; --texte: #1f1d1a; --doux: #6b675f;
+    --ligne: #dedad2; --accent: #b23a2a; --accent-doux: #f3dcd7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: var(--texte);
+         font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+           padding: 10px 16px; background: var(--carte); border-bottom: 1px solid var(--ligne);
+           position: sticky; top: 0; z-index: 2; }
+  h1 { font-size: 16px; margin: 0; }
+  #etat { color: var(--doux); white-space: pre-wrap; font-size: 12px; flex: 1 1 300px; max-height: 4.5em; overflow-y: auto; }
+  #etat.erreur { color: var(--accent); }
+  button, select, .fichier { font: inherit; padding: 6px 12px; border: 1px solid var(--ligne);
+           background: var(--carte); color: var(--texte); border-radius: 6px; cursor: pointer; }
+  button:hover, .fichier:hover { border-color: var(--doux); }
+  button:disabled { opacity: .5; cursor: wait; }
+  button.principal { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .fichier input { display: none; }
+  label.option { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .outils { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  main { padding: 16px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 360px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .colonne { display: grid; gap: 16px; min-width: 0; align-content: start; }
+  section { background: var(--carte); border: 1px solid var(--ligne); border-radius: 8px; padding: 12px; min-width: 0; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); margin: 0 0 8px; }
+  h2 b { color: var(--accent); }
+  .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 700px) { .deux { grid-template-columns: 1fr; } }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; color: var(--doux); margin-top: 4px; }
+  canvas, img { display: block; width: 100%; height: auto; border: 1px solid var(--ligne); }
+  #vignette { max-height: 180px; object-fit: contain; background: var(--fond); }
+  textarea { width: 100%; min-height: 180px; resize: vertical; padding: 8px;
+             font: 18px/1.5 SimHei, "Microsoft YaHei", sans-serif; border: 1px solid var(--ligne); border-radius: 6px; }
+  #barre { cursor: ew-resize; touch-action: none; }
+  .aide { font-size: 12px; color: var(--doux); margin: 6px 0 0; }
+  #liste { max-height: calc(100vh - 100px); overflow-y: auto; position: sticky; top: 76px; }
+  table { border-collapse: collapse; width: 100%; }
+  th { position: sticky; top: -12px; background: var(--carte); text-align: left;
+       font-weight: 600; font-size: 12px; color: var(--doux); padding: 4px; border-bottom: 1px solid var(--ligne); }
+  td { padding: 2px 4px; border-bottom: 1px solid var(--fond); font-variant-numeric: tabular-nums; }
+  td.car { font: 22px SimHei, "Microsoft YaHei", sans-serif; text-align: center; width: 36px; }
+  td input[type=number] { width: 60px; font: inherit; }
+  tr.inactif td { color: #bbb; }
+  tr.survol td { background: var(--accent-doux); }
+  tr.zero td.nb { color: var(--accent); font-weight: 600; }
+  .liens a { color: var(--accent); margin-right: 12px; }
+  .traitement { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; }
+  @media (max-width: 800px) { .traitement { grid-template-columns: 1fr; } }
+  .curseurs { display: grid; grid-template-columns: 130px minmax(0, 1fr) 44px; gap: 6px 10px; align-items: center; }
+  .curseurs label { font-size: 13px; }
+  .curseurs input[type=range] { width: 100%; accent-color: var(--accent); }
+  .curseurs output { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--doux); text-align: right; }
+  .curseurs .titre { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--doux); margin-top: 6px; }
+  .curseurs [hidden] { display: none; }
+  #gris-traite { image-rendering: pixelated; }
+  #etapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-top: 10px; }
+  #etapes a { color: inherit; text-decoration: none; }
+  #proposer { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 12px;
+              padding: 10px 12px; background: var(--accent-doux); border-radius: 6px; }
+  #proposer[hidden] { display: none; }
+  #masque { cursor: none; touch-action: none; width: auto; max-width: 100%; max-height: 75vh; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hanzi · 2026</h1>
+  <div id="etat">Chargement…</div>
+</header>
+
+<main>
+  <div class="colonne">
+    <div class="deux">
+      <section>
+        <h2><b>1</b> Image</h2>
+        <div class="outils">
+          <select id="s-image" title="Images du dossier entree/"></select>
+          <label class="fichier">Ajouter une image…<input type="file" id="f-image" accept="image/*"></label>
+        </div>
+        <img id="vignette" alt="">
+        <div class="curseurs" style="grid-template-columns: 90px minmax(0,1fr) 36px; margin-top:8px">
+          <label for="r-colonnes" title="Nombre de cases (= de caractères) sur la largeur de l'image">Découpage</label>
+          <input type="range" id="r-colonnes" min="8" max="400" step="1"><output></output>
+        </div>
+        <p class="aide" id="info-grille">Moins de colonnes = moins de détails : à partir de combien de cases reconnaît-on un humain ?</p>
+      </section>
+      <section>
+        <h2><b>2</b> Poème</h2>
+        <div class="outils">
+          <button id="b-poeme" class="principal">Utiliser ce poème</button>
+          <label class="fichier">Ouvrir un .txt…<input type="file" id="f-poeme" accept=".txt,text/plain"></label>
+        </div>
+        <textarea id="poeme" spellcheck="false"></textarea>
+        <p class="aide">Les lignes qui commencent par # sont ignorées. « Utiliser ce poème » recalcule le tri et remet les seuils par défaut.</p>
+      </section>
+    </div>
+
+    <section>
+      <h2><b>3</b> Traitement de l'image</h2>
+      <div class="traitement">
+        <div class="curseurs" id="curseurs">
+          <div class="titre">Niveaux de gris</div>
+          <label for="r-egalisation" title="Répartit les gris pour utiliser toute la gamme">Égalisation</label>
+          <input type="range" id="r-egalisation" min="0" max="1" step="0.05"><output></output>
+          <label for="r-ecretage" title="Étire le contraste en ignorant ce % de pixels extrêmes">Écrêtage %</label>
+          <input type="range" id="r-ecretage" min="0" max="10" step="0.1"><output></output>
+          <label for="r-contraste_local" title="Renforce la différence entre une zone et son voisinage">Contraste local</label>
+          <input type="range" id="r-contraste_local" min="0" max="3" step="0.05"><output></output>
+          <label for="r-nettete" title="Renforce les contours fins">Netteté</label>
+          <input type="range" id="r-nettete" min="0" max="3" step="0.05"><output></output>
+          <label for="r-luminosite">Luminosité</label>
+          <input type="range" id="r-luminosite" min="-100" max="100" step="1"><output></output>
+          <label for="r-contraste">Contraste</label>
+          <input type="range" id="r-contraste" min="0.3" max="3" step="0.05"><output></output>
+          <label for="r-gamma" title="Plus de 1 : éclaircit les gris moyens. Moins de 1 : les assombrit">Gamma</label>
+          <input type="range" id="r-gamma" min="0.3" max="3" step="0.05"><output></output>
+          <label for="r-inverser">Inverser</label>
+          <input type="checkbox" id="r-inverser" style="justify-self:start"><span></span>
+
+          <div class="titre">Couleur des caractères</div>
+          <label for="r-couleur">Mode</label>
+          <select id="r-couleur" style="grid-column: span 2">
+            <option value="noir">Noir</option>
+            <option value="moyenne">Couleur moyenne de la case</option>
+            <option value="dominante">Couleur dominante de la case</option>
+            <option value="vive">Couleur vive (saturée et lisible)</option>
+            <option value="palette">Palette réduite (effet affiche)</option>
+          </select>
+          <label for="r-vivacite" data-vive>Saturation</label>
+          <input type="range" id="r-vivacite" min="0.5" max="3" step="0.05" data-vive><output data-vive></output>
+          <label for="r-clarte_max" data-vive title="Clarté maximale des couleurs : plus bas = plus foncé, plus lisible">Clarté max</label>
+          <input type="range" id="r-clarte_max" min="0.2" max="0.9" step="0.01" data-vive><output data-vive></output>
+        </div>
+        <figure>
+          <canvas id="gris-traite"></canvas>
+          <figcaption>gris après traitement (échantillonnage)</figcaption>
+          <div class="outils" style="margin-top:8px"><button id="b-traitement-defaut">Réinitialiser le traitement</button></div>
+        </figure>
+      </div>
+    </section>
+
+    <section style="display:none">
+      <h2><b>3b</b> Sujet — peindre ce qui doit ressortir</h2>
+      <div class="traitement">
+        <figure>
+          <canvas id="masque"></canvas>
+          <figcaption>Peins le sujet en rouge. Le masque est enregistré automatiquement pour cette image.</figcaption>
+        </figure>
+        <div class="curseurs" id="curseurs-sujet" style="grid-template-columns: 110px minmax(0,1fr) 36px; align-content:start">
+          <div class="titre">Pinceau</div>
+          <label>Outil</label>
+          <div style="grid-column: span 2; display:flex; gap:12px">
+            <label class="option"><input type="radio" name="outil" value="1" checked> Pinceau</label>
+            <label class="option"><input type="radio" name="outil" value="0"> Gomme</label>
+          </div>
+          <label for="taille-pinceau">Taille</label>
+          <input type="range" id="taille-pinceau" min="0" max="20" step="1" value="4"><output>4</output>
+          <div class="titre">Détourage automatique (rembg)</div>
+          <div style="grid-column: 1 / -1; display:flex; gap:8px; flex-wrap:wrap">
+            <select id="s-modele" title="Modèle de détourage">
+              <option value="u2net_human_seg">Personnes</option>
+              <option value="isnet-general-use">Sujet principal</option>
+            </select>
+            <button id="b-detourer" class="principal">Détourer</button>
+          </div>
+          <div style="grid-column: 1 / -1; display:flex; gap:8px; flex-wrap:wrap">
+            <button id="b-masque-effacer">Effacer le masque</button>
+            <button id="b-masque-inverser">Inverser</button>
+          </div>
+          <div class="titre">Effet</div>
+          <label for="r-attenuer_decor" title="Éclaircit le décor (hors du masque)">Atténuer le décor</label>
+          <input type="range" id="r-attenuer_decor" min="0" max="1" step="0.05"><output></output>
+          <label for="r-renforcer_sujet" title="Assombrit le sujet (dans le masque)">Renforcer le sujet</label>
+          <input type="range" id="r-renforcer_sujet" min="0" max="1" step="0.05"><output></output>
+          <label for="r-couleur_sujet_seul" title="Avec un mode de couleur : le décor reste en noir">Couleur sur le sujet seul</label>
+          <input type="checkbox" id="r-couleur_sujet_seul" style="justify-self:start"><span></span>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2><b>4</b> Seuils — aperçu</h2>
+      <div class="outils">
+        <button id="b-densite" title="Chaque caractère vise la noirceur proportionnelle à sa densité">Seuils selon la densité</button>
+        <button id="b-egal" title="Chaque caractère actif reçoit une plage de même largeur">Plages égales</button>
+        <button id="b-recharger" title="Relire les seuils et réglages enregistrés">Annuler les changements</button>
+      </div>
+      <div class="deux">
+        <figure><canvas id="apercu"></canvas><figcaption id="info-apercu"></figcaption></figure>
+        <figure><img id="photo" alt=""><figcaption>photo à la taille finale</figcaption></figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>Plages de noirceur (0 blanc → 255 noir)</h2>
+      <canvas id="barre" width="1024" height="150"></canvas>
+      <p class="aide">En gris : combien de cases ont chaque noirceur. Fais glisser une frontière pour
+        agrandir ou réduire la plage d'un caractère. Survole une plage pour voir où le caractère
+        apparaît dans l'aperçu.</p>
+    </section>
+
+    <section>
+      <h2><b>5</b> Générer</h2>
+      <p class="aide">Cartel de la feuille « œuvre » : première ligne = titre, puis auteur, année, technique.</p>
+      <textarea id="cartel" spellcheck="false" style="min-height:0; height:7.5em; max-width:34em; display:block; margin-bottom:8px"></textarea>
+      <div class="outils">
+        <button id="b-enregistrer">Enregistrer seuils et réglages</button>
+        <button id="b-generer" class="principal">Enregistrer et générer les images</button>
+        <span class="liens" id="liens"></span>
+      </div>
+      <div id="proposer" hidden>
+        <span>Enregistrer le hanzi et l'image à chaque étape de sa transformation ?</span>
+        <button id="b-sauver-etapes" class="principal">Enregistrer les étapes…</button>
+        <button id="b-non-merci">Non merci</button>
+      </div>
+      <div id="etapes"></div>
+    </section>
+  </div>
+
+  <section id="liste">
+    <h2>Caractères</h2>
+    <table>
+      <thead><tr><th title="actif">✓</th><th>car.</th><th>densité</th><th>seuil</th><th>plage</th><th>cases</th></tr></thead>
+      <tbody id="corps"></tbody>
+    </table>
+  </section>
+</main>
+
+<script src="moteur.js"></script>
+<script>
+const POLICE = 'SimHei, "Microsoft YaHei", "Noto Sans SC", "PingFang SC", "Noto Sans CJK SC", sans-serif';
+const CELLULE = 10;              // pixels par case dans l'aperçu
+const BARRE_X = 4;               // pixels par niveau de noirceur dans la barre
+
+let chars = [];   // {c, d, s, actif, ligne, entree}  (ordre du CSV = du plus clair au plus foncé)
+let cases = [];   // {x, y, n, coul}
+let cols = 0, lignes = 0, hist = new Array(256).fill(0);
+let table = new Array(256).fill(0);  // noirceur -> indice de caractère
+let comptes = [];
+let survol = -1;
+let modifie = false;
+let reg = {}, defaut = {};       // réglages du traitement (sortie/reglages.json)
+
+const $ = id => document.getElementById(id);
+function etat(t, erreur = false) { $("etat").textContent = t; $("etat").classList.toggle("erreur", erreur); }
+const frais = url => window.urlFichier ? window.urlFichier(url) : url + "?t=" + Date.now();  // évite les images en cache
+
+// ---------- échanges avec interface.py ----------
+async function serveur(chemin, corps) {
+  document.querySelectorAll("button, select, input[type=file]").forEach(b => b.disabled = true);
+  try {
+    const r = await fetch(chemin, { method: "POST", body: corps });
+    const texte = await r.text();
+    if (!r.ok) throw new Error(texte);
+    return texte;
+  } finally {
+    document.querySelectorAll("button, select, input[type=file]").forEach(b => b.disabled = false);
+  }
+}
+
+async function chargerEntrees() {
+  const e = await (await fetch("/etat")).json();
+  $("s-image").innerHTML = e.images.map(n => `<option${n === e.image ? " selected" : ""}>${n}</option>`).join("");
+  $("vignette").src = frais("entree/" + encodeURIComponent(e.image));
+  $("poeme").value = e.poeme;
+  $("cartel").value = e.cartel;
+  reg = e.reglages; defaut = e.defaut;
+  afficherReglages();
+}
+
+// ---------- 3. traitement de l'image ----------
+function afficherReglages() {
+  for (const cle in defaut) {
+    const el = $("r-" + cle);
+    if (!el) continue;
+    if (el.type === "checkbox") el.checked = !!reg[cle];
+    else el.value = reg[cle];
+    if (el.nextElementSibling && el.nextElementSibling.tagName === "OUTPUT")
+      el.nextElementSibling.value = (+reg[cle]).toString();
+  }
+  document.querySelectorAll("[data-vive]").forEach(el => el.hidden = reg.couleur !== "vive");
+}
+
+let attente = null, numero = 0;
+let masque = null;               // Uint8Array, 1 = sujet (une valeur par case)
+let geo = null;                  // {case, x0, y0} : position de la grille dans photo.png
+async function traiterApercu() {
+  const n = ++numero;   // ignorer les réponses dépassées par une plus récente
+  const corps = { reglages: reg, masque: masque ? Array.from(masque) : null };
+  const r = await fetch("/traiter", { method: "POST", body: JSON.stringify(corps) });
+  if (r.status === 404) throw new Error("le serveur tourne avec une ancienne version d'interface.py : "
+                                        + "arrête-le (Ctrl+C dans le terminal) et relance python3 interface.py");
+  if (!r.ok) throw new Error(await r.text());
+  const t = await r.json();
+  if (n !== numero) return;
+  cols = t.cols; lignes = t.lignes;
+  geo = { case: t.case, x0: t.x0, y0: t.y0 };
+  afficherInfoGrille();
+  cases = t.noirceur.map((v, i) => ({ x: i % cols, y: Math.floor(i / cols), n: v, coul: t.couleur[i] }));
+  hist.fill(0);
+  cases.forEach(k => hist[k.n]++);
+  dessinerGris();
+  if (chars.length) toutRedessiner();
+}
+
+function dessinerGris() {
+  const cv = $("gris-traite"), ctx = cv.getContext("2d");
+  cv.width = cols; cv.height = lignes;
+  const img = ctx.createImageData(cols, lignes);
+  cases.forEach((k, i) => { const g = 255 - k.n; img.data.set([g, g, g, 255], i * 4); });
+  ctx.putImageData(img, 0, 0);
+}
+
+// ---------- 3b. masque du sujet ----------
+const CM = 5;                     // pixels par case dans l'éditeur de masque
+const photoMasque = new Image();
+photoMasque.onload = dessinerMasque;
+let souris = null, peint = false;
+
+async function chargerMasque() {
+  const t = await (await fetch("/masque")).json();
+  masque = Uint8Array.from(t.masque);
+  photoMasque.src = frais("sortie/photo.png");
+  dessinerMasque();
+}
+
+function dessinerMasque() {
+  if (!masque || !geo) return;
+  const cv = $("masque"), ctx = cv.getContext("2d");
+  if (cv.width !== cols * CM || cv.height !== lignes * CM) { cv.width = cols * CM; cv.height = lignes * CM; }
+  ctx.fillStyle = "#ddd"; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (photoMasque.complete && photoMasque.naturalWidth)
+    ctx.drawImage(photoMasque, geo.x0, geo.y0, cols * geo.case, lignes * geo.case, 0, 0, cv.width, cv.height);
+  const vide = !masque.some(v => v);
+  for (let i = 0; i < masque.length; i++) {
+    const x = (i % cols) * CM, y = Math.floor(i / cols) * CM;
+    if (masque[i]) { ctx.fillStyle = "rgba(178,58,42,.55)"; ctx.fillRect(x, y, CM, CM); }
+    else if (!vide) { ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(x, y, CM, CM); }  // décor voilé
+  }
+  if (souris) {  // contour du pinceau
+    const t = +$("taille-pinceau").value;
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc((souris.x + .5) * CM, (souris.y + .5) * CM, (t + .5) * CM, 0, 2 * Math.PI); ctx.stroke();
+    ctx.strokeStyle = "#000"; ctx.lineWidth = 1; ctx.stroke();
+  }
+}
+
+function caseSouris(e) {
+  const r = $("masque").getBoundingClientRect();
+  return { x: Math.floor((e.clientX - r.left) / r.width * cols),
+           y: Math.floor((e.clientY - r.top) / r.height * lignes) };
+}
+
+function peindre(p) {
+  const t = +$("taille-pinceau").value;
+  const valeur = +document.querySelector("input[name=outil]:checked").value;
+  for (let y = p.y - t; y <= p.y + t; y++)
+    for (let x = p.x - t; x <= p.x + t; x++)
+      if (x >= 0 && y >= 0 && x < cols && y < lignes && (x - p.x) ** 2 + (y - p.y) ** 2 <= (t + .5) ** 2)
+        masque[y * cols + x] = valeur;
+}
+
+function masqueChange() {
+  dessinerMasque();
+  clearTimeout(attente);
+  attente = setTimeout(() => traiterApercu().catch(err => etat("Erreur : " + err.message, true)), 80);
+}
+
+async function enregistrerMasque() {
+  try {
+    const r = await fetch("/masque", { method: "POST", body: JSON.stringify({ masque: Array.from(masque) }) });
+    etat(await r.text(), !r.ok);
+  } catch (e) { etat("Erreur : " + e.message, true); }
+}
+
+$("masque").addEventListener("pointerdown", e => {
+  if (!masque) return;
+  peint = true; $("masque").setPointerCapture(e.pointerId);
+  souris = caseSouris(e); peindre(souris); masqueChange();
+});
+$("masque").addEventListener("pointermove", e => {
+  if (!masque) return;
+  const p = caseSouris(e);
+  if (souris && p.x === souris.x && p.y === souris.y) return;
+  if (peint && souris) {  // relier les points pour un trait continu
+    const n = Math.max(Math.abs(p.x - souris.x), Math.abs(p.y - souris.y));
+    for (let k = 1; k <= n; k++)
+      peindre({ x: Math.round(souris.x + (p.x - souris.x) * k / n), y: Math.round(souris.y + (p.y - souris.y) * k / n) });
+    souris = p; masqueChange();
+  } else { souris = p; dessinerMasque(); }
+});
+$("masque").addEventListener("pointerup", () => { if (peint) { peint = false; enregistrerMasque(); } });
+$("masque").addEventListener("pointerleave", () => { if (!peint) { souris = null; dessinerMasque(); } });
+$("taille-pinceau").addEventListener("input", e => { e.target.nextElementSibling.value = e.target.value; dessinerMasque(); });
+$("b-detourer").onclick = async () => {
+  try {
+    etat("Détourage en cours (la première fois, rembg télécharge son modèle : ~1 min)…");
+    const t = await serveur("/detourer?modele=" + $("s-modele").value);
+    await chargerMasque();
+    await traiterApercu();
+    etat(t + "\nRetouche au pinceau si besoin. L'ancien masque est gardé en copie (.ancien.png).");
+  } catch (e) { etat("Erreur : " + e.message, true); }
+};
+$("b-masque-effacer").onclick =() => { if (masque) { masque.fill(0); masqueChange(); enregistrerMasque(); } };
+$("b-masque-inverser").onclick = () => {
+  if (masque) { masque.forEach((v, i) => masque[i] = v ? 0 : 1); masqueChange(); enregistrerMasque(); }
+};
+
+function reglageChange(e) {
+  const el = e.target, cle = el.id.slice(2);
+  reg[cle] = el.type === "checkbox" ? el.checked : el.tagName === "SELECT" ? el.value : +el.value;
+  afficherReglages();
+  modifie = true;
+  clearTimeout(attente);
+  attente = setTimeout(() => traiterApercu().catch(err => etat("Erreur : " + err.message, true)), 80);
+}
+document.querySelectorAll("#curseurs input, #curseurs select, #curseurs-sujet [id^=r-]").forEach(el =>
+  el.addEventListener(el.type === "range" ? "input" : "change", reglageChange));
+$("b-traitement-defaut").onclick = () => {
+  reg = { ...defaut, couleur: reg.couleur, vivacite: reg.vivacite, clarte_max: reg.clarte_max,
+          colonnes: reg.colonnes };  // le découpage se règle à part (section 1)
+  afficherReglages();
+  modifie = true;
+  traiterApercu().catch(err => etat("Erreur : " + err.message, true));
+};
+
+// ---------- lecture des CSV ----------
+function lireCSV(texte) {
+  const lignesTxt = texte.split("\n").map(l => l.replace(/\r$/, "")).filter(l => l.length);
+  const tetes = lignesTxt[0].split(",");
+  return lignesTxt.slice(1).map(l => {
+    const v = l.split(","), o = {};
+    tetes.forEach((t, i) => o[t] = v[i]);
+    return o;
+  });
+}
+
+async function chargerDonnees() {
+  const r = await fetch("sortie/hanzi_tries.csv", { cache: "no-store" });
+  if (!r.ok) throw new Error("sortie/hanzi_tries.csv introuvable");
+  chars = lireCSV(await r.text()).map(r => ({ c: r.caractere, d: +r.densite, s: +r.seuil,
+                                  actif: r.actif === undefined ? true : r.actif !== "0" }));
+  $("photo").src = frais("sortie/photo.png");
+  survol = -1;
+  construireTable();
+  masque = null;
+  await traiterApercu();   // grille traitée (masque enregistré utilisé côté serveur)
+  await chargerMasque();
+  modifie = false;
+  toutRedessiner();
+}
+
+// ---------- attribution noirceur -> caractère ----------
+// même règle que 3_hanzi.py : dernier caractère actif dont le seuil <= noirceur
+function calculer() {
+  const ordre = chars.map((ch, i) => i).filter(i => chars[i].actif)
+                     .sort((a, b) => chars[a].s - chars[b].s || a - b);
+  if (!ordre.length) { chars[0].actif = true; ordre.push(0); chars[0].ligne.querySelector("input").checked = true; }
+  for (let v = 0; v < 256; v++) {
+    let choisi = ordre[0];
+    for (const i of ordre) if (chars[i].s <= v) choisi = i;
+    table[v] = choisi;
+  }
+  comptes = new Array(chars.length).fill(0);
+  cases.forEach(k => comptes[table[k.n]]++);
+}
+
+// plage réelle [debut, fin] de chaque caractère (null s'il ne gagne aucun niveau)
+function plages() {
+  const p = chars.map(() => null);
+  for (let v = 0; v < 256; v++) {
+    const i = table[v];
+    if (!p[i]) p[i] = [v, v]; else p[i][1] = v;
+  }
+  return p;
+}
+
+// ---------- aperçu ----------
+function dessinerApercu() {
+  const cv = $("apercu"), ctx = cv.getContext("2d");
+  cv.width = cols * CELLULE; cv.height = lignes * CELLULE;
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.font = `${CELLULE}px ${POLICE}`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const k of cases) {
+    const i = table[k.n];
+    if (i === survol) {
+      ctx.fillStyle = "#f3dcd7";
+      ctx.fillRect(k.x * CELLULE, k.y * CELLULE, CELLULE, CELLULE);
+      ctx.fillStyle = "#b23a2a";
+    } else {
+      ctx.fillStyle = k.coul;
+    }
+    ctx.fillText(chars[i].c, k.x * CELLULE + CELLULE / 2, k.y * CELLULE + CELLULE / 2 + 1);
+  }
+  const utilises = comptes.filter(n => n > 0).length;
+  const nbActifs = chars.filter(c => c.actif).length;
+  $("info-apercu").textContent = `${cols} × ${lignes} cases, ${utilises} caractères utilisés sur ${nbActifs} actifs`
+    + (survol >= 0 ? ` — ${chars[survol].c} : ${comptes[survol]} cases` : "");
+}
+
+// ---------- barre des plages ----------
+function dessinerBarre() {
+  const cv = $("barre"), ctx = cv.getContext("2d");
+  const H = cv.height, hHist = 80;
+  ctx.clearRect(0, 0, cv.width, H);
+  // histogramme (racine carrée pour voir aussi les petites valeurs)
+  const max = Math.sqrt(Math.max(...hist, 1));
+  ctx.fillStyle = "#8a8478";
+  for (let v = 0; v < 256; v++) {
+    const h = Math.sqrt(hist[v]) / max * (hHist - 4);
+    ctx.fillRect(v * BARRE_X, hHist - h, BARRE_X - 1, h);
+  }
+  // segments par caractère
+  const p = plages();
+  let alt = 0;
+  ctx.font = `20px ${POLICE}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  chars.forEach((ch, i) => {
+    if (!p[i]) return;
+    const x = p[i][0] * BARRE_X, w = (p[i][1] - p[i][0] + 1) * BARRE_X;
+    ctx.fillStyle = i === survol ? "#f3dcd7" : (alt++ % 2 ? "#d8d2c4" : "#e9e5dc");
+    ctx.fillRect(x, hHist + 4, w, H - hHist - 24);
+    if (w >= 16) { ctx.fillStyle = i === survol ? "#b23a2a" : "#1f1d1a"; ctx.fillText(ch.c, x + w / 2, hHist + 4 + (H - hHist - 24) / 2); }
+    ctx.fillStyle = "#1f1d1a";
+    if (p[i][0] > 0) ctx.fillRect(x - 1, hHist + 2, 2, H - hHist - 20);  // frontière
+  });
+  // graduations
+  ctx.fillStyle = "#6b675f"; ctx.font = "11px system-ui"; ctx.textAlign = "left";
+  for (let v = 0; v <= 255; v += 32) ctx.fillText(v, v * BARRE_X + 2, H - 8);
+}
+
+// ---------- liste des caractères ----------
+function construireTable() {
+  const corps = $("corps");
+  corps.innerHTML = "";
+  chars.forEach((ch, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><input type="checkbox"></td><td class="car">${ch.c === "　" ? "□" : ch.c}</td>
+      <td>${ch.d.toFixed(3)}</td><td><input type="number" min="0" max="255" step="1"></td>
+      <td class="plage"></td><td class="nb"></td>`;
+    if (ch.c === "　") tr.querySelector(".car").title = "espace (blanc du papier)";
+    const coche = tr.querySelector("input[type=checkbox]");
+    const entree = tr.querySelector("input[type=number]");
+    coche.checked = ch.actif;
+    entree.value = ch.s;
+    coche.onchange = () => { ch.actif = coche.checked; changer(); };
+    entree.oninput = () => {
+      const v = Math.round(+entree.value);
+      if (Number.isFinite(v)) { ch.s = borner(i, v); changer(false); }
+    };
+    entree.onblur = () => entree.value = ch.s;
+    tr.onmouseenter = () => { survol = i; dessinerApercu(); dessinerBarre(); tr.classList.add("survol"); };
+    tr.onmouseleave = () => { survol = -1; dessinerApercu(); dessinerBarre(); tr.classList.remove("survol"); };
+    ch.ligne = tr; ch.entree = entree;
+    corps.appendChild(tr);
+  });
+}
+
+function majTable(majEntrees = true) {
+  const p = plages();
+  chars.forEach((ch, i) => {
+    ch.ligne.classList.toggle("inactif", !ch.actif);
+    ch.ligne.classList.toggle("zero", ch.actif && comptes[i] === 0);
+    ch.ligne.querySelector(".plage").textContent = p[i] ? `${p[i][0]}–${p[i][1]}` : "—";
+    ch.ligne.querySelector(".nb").textContent = ch.actif ? comptes[i] : "";
+    if (majEntrees && document.activeElement !== ch.entree) ch.entree.value = ch.s;
+  });
+}
+
+// un seuil reste entre ceux de ses voisins actifs (l'ordre clair -> foncé est conservé)
+function borner(i, v) {
+  let bas = 0, haut = 255;
+  for (let j = i - 1; j >= 0; j--) if (chars[j].actif) { bas = chars[j].s; break; }
+  for (let j = i + 1; j < chars.length; j++) if (chars[j].actif) { haut = chars[j].s; break; }
+  return Math.min(Math.max(v, bas), haut);
+}
+
+function changer(majEntrees = true) { modifie = true; toutRedessiner(majEntrees); }
+
+function toutRedessiner(majEntrees = true) {
+  calculer();
+  dessinerApercu();
+  dessinerBarre();
+  majTable(majEntrees);
+}
+
+// ---------- glisser les frontières dans la barre ----------
+let glisse = null;
+function niveauSouris(e) {
+  const r = $("barre").getBoundingClientRect();
+  return (e.clientX - r.left) / r.width * 256;
+}
+$("barre").addEventListener("pointerdown", e => {
+  const v = niveauSouris(e);
+  const proches = chars.map((c, i) => i).filter(i => chars[i].actif && chars[i].s > 0 && Math.abs(chars[i].s - v) <= 2);
+  if (!proches.length) return;
+  const dmin = Math.min(...proches.map(i => Math.abs(chars[i].s - v)));
+  glisse = { candidats: proches.filter(i => Math.abs(chars[i].s - v) === dmin), i: null, depart: v };
+  $("barre").setPointerCapture(e.pointerId);
+});
+$("barre").addEventListener("pointermove", e => {
+  const v = niveauSouris(e);
+  if (glisse) {
+    // frontières superposées : vers la droite on prend la plus foncée, vers la gauche la plus claire
+    if (glisse.i === null) {
+      if (Math.abs(v - glisse.depart) < 0.5) return;
+      glisse.i = v > glisse.depart ? Math.max(...glisse.candidats) : Math.min(...glisse.candidats);
+    }
+    chars[glisse.i].s = borner(glisse.i, Math.round(v));
+    changer();
+    return;
+  }
+  const i = table[Math.max(0, Math.min(255, Math.floor(v)))];
+  if (i !== survol) {
+    if (survol >= 0) chars[survol].ligne.classList.remove("survol");
+    survol = i;
+    chars[i].ligne.classList.add("survol");
+    dessinerApercu(); dessinerBarre();
+  }
+});
+$("barre").addEventListener("pointerup", () => glisse = null);
+$("barre").addEventListener("pointerleave", () => {
+  if (glisse) return;
+  if (survol >= 0) chars[survol].ligne.classList.remove("survol");
+  survol = -1; dessinerApercu(); dessinerBarre();
+});
+
+// ---------- confirmation sans boîte de dialogue : 2e clic dans les 3 s ----------
+function confirmer(bouton) {
+  if (!modifie) return true;
+  if (bouton.dataset.arme) { delete bouton.dataset.arme; bouton.textContent = bouton.dataset.texte; return true; }
+  bouton.dataset.texte = bouton.textContent;
+  bouton.dataset.arme = 1;
+  bouton.textContent = "Seuils non enregistrés : cliquer encore";
+  setTimeout(() => { if (bouton.dataset.arme) { delete bouton.dataset.arme; bouton.textContent = bouton.dataset.texte; } }, 3000);
+  return false;
+}
+
+// ---------- 1. image ----------
+$("s-image").onchange = async () => {
+  try {
+    etat("Calcul des cases pour " + $("s-image").value + "…");
+    const t = await serveur("/choisir?nom=" + encodeURIComponent($("s-image").value));
+    await chargerEntrees(); await chargerDonnees();
+    etat(t);
+  } catch (e) { etat("Erreur : " + e.message, true); chargerEntrees(); }
+};
+$("f-image").onchange = async () => {
+  const f = $("f-image").files[0];
+  if (!f) return;
+  try {
+    etat("Envoi de " + f.name + "…");
+    const t = await serveur("/image?nom=" + encodeURIComponent(f.name), f);
+    await chargerEntrees(); await chargerDonnees();
+    etat(t);
+  } catch (e) { etat("Erreur : " + e.message, true); }
+  $("f-image").value = "";
+};
+
+// découpage : afficher la valeur pendant le glissement, recalculer les cases au relâchement
+$("r-colonnes").addEventListener("input", e => { e.target.nextElementSibling.value = e.target.value; });
+$("r-colonnes").addEventListener("change", async e => {
+  const n = +e.target.value;
+  try {
+    etat(`Découpage en ${n} colonnes…`);
+    const t = await serveur("/grille?colonnes=" + n);
+    reg.colonnes = n;
+    $("photo").src = frais("sortie/photo.png");
+    masque = null;
+    await traiterApercu();   // nouvelle grille (seuils et réglages non enregistrés gardés)
+    await chargerMasque();   // masque adapté à la nouvelle grille
+    etat(t);
+  } catch (err) { etat("Erreur : " + err.message, true); }
+});
+function afficherInfoGrille() {
+  if (!geo) return;
+  const mm = geo.case / 20;  // 508 dpi : 20 px = 1 mm
+  $("info-grille").textContent = `${cols} × ${lignes} = ${(cols * lignes).toLocaleString("fr-FR")} cases de `
+    + `${mm.toFixed(2).replace(".", ",")} mm. Moins de colonnes = moins de détails : `
+    + `à partir de combien de cases reconnaît-on un humain ?`;
+}
+
+// ---------- 2. poème ----------
+$("f-poeme").onchange = async () => {
+  const f = $("f-poeme").files[0];
+  if (f) $("poeme").value = await f.text();
+  $("f-poeme").value = "";
+  etat("Poème chargé dans la zone de texte : clique sur « Utiliser ce poème » pour l'appliquer.");
+};
+$("b-poeme").onclick = async () => {
+  if (!confirmer($("b-poeme"))) return;
+  try {
+    etat("Tri des caractères…");
+    const t = await serveur("/poeme", $("poeme").value);
+    await chargerDonnees();
+    etat(t);
+  } catch (e) { etat("Erreur : " + e.message, true); }
+};
+
+// ---------- 3. seuils ----------
+$("b-densite").onclick = () => {
+  const actifs = chars.filter(c => c.actif);
+  const dmax = Math.max(...actifs.map(c => c.d)) || 1;
+  const vise = actifs.map(c => c.d / dmax * 255);
+  actifs.forEach((c, k) => c.s = k === 0 ? 0 : Math.round((vise[k - 1] + vise[k]) / 2));
+  changer();
+};
+$("b-egal").onclick = () => {
+  const actifs = chars.filter(c => c.actif);
+  actifs.forEach((c, k) => c.s = Math.round(k * 256 / actifs.length));
+  changer();
+};
+$("b-recharger").onclick = async () => {
+  if (!confirmer($("b-recharger"))) return;
+  await chargerEntrees();
+  await chargerDonnees();
+  etat("Seuils et réglages relus depuis sortie/");
+};
+
+// ---------- 4. générer ----------
+function texteCSV() {
+  return "rang,caractere,densite,seuil,actif\n" +
+    chars.map((c, i) => `${i},${c.c},${c.d.toFixed(4)},${c.s},${c.actif ? 1 : 0}`).join("\n") + "\n";
+}
+async function enregistrer() {
+  const t = await serveur("/enregistrer", JSON.stringify({ csv: texteCSV(), reglages: reg, cartel: $("cartel").value }));
+  modifie = false;
+  return t;
+}
+$("cartel").oninput = () => { modifie = true; };
+$("b-enregistrer").onclick = async () => {
+  try { etat(await enregistrer()); } catch (e) { etat("Erreur : " + e.message, true); }
+};
+$("b-generer").onclick = async () => {
+  try {
+    await enregistrer();
+    etat("Génération de hanzi.png, de l'œuvre et des étapes…");
+    const t = await serveur("/generer");
+    etat(t);
+    await afficherEtapes();
+    $("proposer").hidden = false;
+    $("liens").innerHTML = `<a href="${frais("sortie/hanzi.png")}" target="_blank">hanzi.png</a>`
+                         + `<a href="${frais("sortie/oeuvre_A3.pdf")}" target="_blank">œuvre A3</a>`;
+  } catch (e) { etat("Erreur : " + e.message, true); }
+};
+
+// ---------- 5b. étapes de la transformation ----------
+async function afficherEtapes() {
+  const r = await fetch("/etapes");
+  if (!r.ok) { $("etapes").innerHTML = ""; return; }
+  const e = await r.json();
+  $("etapes").innerHTML = e.etapes.filter(x => x.fichier !== "planche.png").map((x, i) => {
+    const url = frais("sortie/etapes/" + x.fichier);
+    return `<a href="${url}" target="_blank"><figure><img src="${url}" alt="" loading="lazy">`
+         + `<figcaption>${i + 1}. ${x.legende}</figcaption></figure></a>`;
+  }).join("");
+}
+$("b-sauver-etapes").onclick = async () => {
+  try {
+    etat("Préparation du fichier zip…");
+    etat(await serveur("/sauver_etapes"));
+  } catch (e) { etat("Erreur : " + e.message, true); }
+};
+$("b-non-merci").onclick = () => { $("proposer").hidden = true; };
+
+window.addEventListener("beforeunload", e => { if (modifie) e.preventDefault(); });
+
+(async () => {
+  try {
+    await chargerEntrees();
+    await chargerDonnees();
+    afficherEtapes();
+    etat(`${chars.length} caractères, ${cols} × ${lignes} cases. Seuils et réglages ne sont enregistrés que via les boutons de l'étape 5.`);
+  } catch (e) {
+    etat("Erreur : " + e.message + ". Recharge la page ; si ça continue, essaie un autre navigateur (Chrome, Firefox, Safari récents).", true);
+  }
+})();
+</script>
+</body>
+</html>

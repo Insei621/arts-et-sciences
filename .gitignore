@@ -1,0 +1,35 @@
+# Python / compilation
+__pycache__/
+*.pyc
+programme/build/
+programme/hanzi.exe
+programme/hanzi.zip
+programme/old/
+# Fichiers lourds ou personnels (photos, sorties générées, PSD)
+programme/sortie/
+programme/entree/
+programme/*.psd
+programme/hanzi_papy.png
+version_papy_claude/
+# LaTeX : fichiers intermédiaires (garder .tex, images et le PDF)
+presentation/*.aux
+presentation/*.fdb_latexmk
+presentation/*.fls
+presentation/*.log
+presentation/*.nav
+presentation/*.out
+presentation/*.snm
+presentation/*.toc
+presentation/*.xdv
+presentation/*.synctex.gz
+presentation/.vscode/
+# Polices : la version "variable" n'est pas utilisée
+web/polices/*-var.ttf
+.claude/
+presentation/images/papy_original.jpg
+*aimprimmer.pdf
+
+# Présentation : seul le PDF est publié (les sources et images restent privées)
+presentation/*
+!presentation/presentation.pdf
+*.pptx
