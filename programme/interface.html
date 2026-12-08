@@ -191,6 +191,7 @@
       <div class="outils">
         <button id="b-densite" title="Chaque caractère vise la noirceur proportionnelle à sa densité">Seuils selon la densité</button>
         <button id="b-egal" title="Chaque caractère actif reçoit une plage de même largeur">Plages égales</button>
+        <button id="b-quantites" title="Chaque caractère actif reçoit à peu près le même nombre de cases (aires égales sous l'histogramme)">Quantités égales</button>
         <button id="b-recharger" title="Relire les seuils et réglages enregistrés">Annuler les changements</button>
       </div>
       <div class="deux">
@@ -715,6 +716,36 @@ $("b-densite").onclick = () => {
 $("b-egal").onclick = () => {
   const actifs = chars.filter(c => c.actif);
   actifs.forEach((c, k) => c.s = Math.round(k * 256 / actifs.length));
+  changer();
+};
+// même nombre de cases par caractère : on découpe l'histogramme en parts d'aire aussi
+// égale que possible. Une valeur de gris n'est jamais coupée en deux (le blanc pur et le
+// noir pur forment souvent de gros paquets), d'où des quantités seulement proches.
+function seuilsQuantitesEgales(h, k) {
+  const cumul = [0];
+  for (let v = 0; v < 256; v++) cumul.push(cumul[v] + h[v]);
+  const moyenne = cumul[256] / k;
+  // cout[v] : plus petite somme des écarts² pour couvrir les valeurs 0..v-1 avec j parts
+  let cout = cumul.map((c, v) => v ? (c - moyenne) ** 2 : Infinity);
+  const choix = [];
+  for (let j = 2; j <= k; j++) {
+    const suivant = new Array(257).fill(Infinity), de = new Array(257).fill(0);
+    for (let v = j; v <= 256; v++)
+      for (let a = j - 1; a < v; a++) {
+        const c = cout[a] + (cumul[v] - cumul[a] - moyenne) ** 2;
+        if (c < suivant[v]) { suivant[v] = c; de[v] = a; }
+      }
+    cout = suivant;
+    choix.push(de);
+  }
+  const seuils = [];
+  for (let j = choix.length - 1, v = 256; j >= 0; j--) { v = choix[j][v]; seuils.unshift(v); }
+  return [0, ...seuils];
+}
+$("b-quantites").onclick = () => {
+  const actifs = chars.filter(c => c.actif);   // du plus clair au plus foncé
+  const seuils = seuilsQuantitesEgales(hist, actifs.length);
+  actifs.forEach((c, k) => c.s = seuils[k]);
   changer();
 };
 $("b-recharger").onclick = async () => {
